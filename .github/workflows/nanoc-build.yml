@@ -3,6 +3,11 @@ name: Build and Deploy Site with Nanoc
 on:
   push:
     branches: [ main ]
+  workflow_call:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -14,6 +19,8 @@ jobs:
         ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
         ssh-host: urbansketchers.de
     - uses: actions/checkout@v2
+      with:
+        ref: main
     - name: Setup Ruby
       uses: ruby/setup-ruby@v1
       with:
