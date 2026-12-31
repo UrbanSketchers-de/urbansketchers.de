@@ -111,3 +111,31 @@ test('line breaks in the description become <br> so the row stays on one line', 
   });
   assert.equal(rowOf(result.csv, 'Ulm'), 'Ulm,48.4011,9.9876,0,,urbansketchersulm@gmail.com,,@ulm_usk,,,,Jeden Samstag.<br>Wir freuen uns!,,,');
 });
+
+test('coordinate formats people type are written with a decimal point', () => {
+  const cases = [
+    ['51.538', '7,690', '51.538,7.690'],
+    ['51,538° N', '7,690° O', '51.538,7.690'],
+    ['51', '7.69E', '51,7.69'],
+  ];
+  for (const [lat, lon, expected] of cases) {
+    const result = applyIssue(CSV, { labels: ['neue-stadt'], body: issueBody({ Stadt: 'Unna', 'Breitengrad (lat)': lat, 'Längengrad (lon)': lon }) });
+    assert.equal(rowOf(result.csv, 'Unna'), `Unna,${expected},0,,,,,,,,,,,`);
+    assert.deepEqual(result.notes, []);
+  }
+});
+
+test('implausible coordinates are left out of a new city and reported', () => {
+  const cases = [['7.690', '51.538'], ['51.538', '769'], ['51.538, 7.690', '7.690']];
+  for (const [lat, lon] of cases) {
+    const result = applyIssue(CSV, { labels: ['neue-stadt'], body: issueBody({ Stadt: 'Unna', 'Breitengrad (lat)': lat, 'Längengrad (lon)': lon }) });
+    assert.equal(rowOf(result.csv, 'Unna'), 'Unna,,,0,,,,,,,,,,,');
+    assert.deepEqual(result.notes, [`Koordinaten nicht plausibel, nicht übernommen: "${lat}", "${lon}"`]);
+  }
+});
+
+test('implausible coordinates in an update keep the existing pair', () => {
+  const result = applyIssue(CSV, { labels: ['aktualisierung'], body: issueBody({ Stadt: 'Ulm', 'Breitengrad (lat)': '48,5', 'Längengrad (lon)': 'zehn' }) });
+  assert.equal(rowOf(result.csv, 'Ulm'), 'Ulm,48.4011,9.9876,0,,urbansketchersulm@gmail.com,,@ulm_usk,,,,,,,');
+  assert.deepEqual(result.notes, ['Koordinaten nicht plausibel, nicht übernommen: "48,5", "zehn"']);
+});

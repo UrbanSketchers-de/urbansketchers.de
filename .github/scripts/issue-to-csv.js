@@ -53,6 +53,19 @@ function normalizeDate(raw) {
   return null;
 }
 
+// Germany with a margin for groups just across the border; narrow enough that swapped values fail.
+const LAT_RANGE = [46, 56];
+const LON_RANGE = [5, 16];
+
+/** Normalizes a decimal degree to use a point. Returns '' for empty input and null when unrecognized or outside the range. */
+function normalizeCoordinate(raw, [min, max]) {
+  if (raw === '') return '';
+  const m = raw.match(/^(\d{1,2})(?:[.,](\d+))?\s*°?\s*[NEO]?$/i);
+  if (!m) return null;
+  const value = m[2] ? `${m[1]}.${m[2]}` : m[1];
+  return Number(value) >= min && Number(value) <= max ? value : null;
+}
+
 function parseIssueBody(body) {
   const isOfficialRaw = parseField(body, 'Offizielles Chapter\\?');
   return {
@@ -123,6 +136,13 @@ function applyIssue(csvText, { body, labels }) {
   const founded = date('Gründungsdatum', f.founded);
   const chapterDate = date('Chapter-Anerkennung', f.chapterDate);
 
+  let lat = normalizeCoordinate(f.lat, LAT_RANGE);
+  let lon = normalizeCoordinate(f.lon, LON_RANGE);
+  if (lat === null || lon === null) {
+    notes.push(`Koordinaten nicht plausibel, nicht übernommen: "${f.lat}", "${f.lon}"`);
+    lat = lon = '';
+  }
+
   if (!f.city) return { error: 'Keine Stadt im Issue gefunden' };
 
   const lines = csvText.trim().split('\n');
@@ -138,7 +158,7 @@ function applyIssue(csvText, { body, labels }) {
   if (isNew) {
     if (!labels.includes('neue-stadt')) return { error: `Stadt "${f.city}" nicht gefunden` };
     if (!f.lat || !f.lon) return { error: 'Koordinaten fehlen' };
-    const newLine = [f.city, f.lat, f.lon, f.isOfficial, f.website, f.email, f.facebook, f.instagram, f.bluesky, f.whatsapp, f.cara, f.description, founded, chapterDate, ''].map(escapeCSV).join(',');
+    const newLine = [f.city, lat, lon, f.isOfficial, f.website, f.email, f.facebook, f.instagram, f.bluesky, f.whatsapp, f.cara, f.description, founded, chapterDate, ''].map(escapeCSV).join(',');
     dataLines.push(newLine);
     dataLines.sort((a, b) => parseCSVLine(a)[0].toLowerCase().localeCompare(parseCSVLine(b)[0].toLowerCase(), 'de'));
   } else {
@@ -151,8 +171,8 @@ function applyIssue(csvText, { body, labels }) {
       };
       return [
         fields[0],
-        f.lat || fields[1],
-        f.lon || fields[2],
+        lat || fields[1],
+        lon || fields[2],
         f.isOfficialRaw ? f.isOfficial : fields[3],
         updateField(f.website, fields[4]),
         updateField(f.email, fields[5]),
