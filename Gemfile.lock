@@ -161,6 +161,7 @@ DEPENDENCIES
   builder
   csv
   dotenv (~> 2)
+  listen
   nanoc
   nanoc-live
   nokogiri (>= 1.13.3)

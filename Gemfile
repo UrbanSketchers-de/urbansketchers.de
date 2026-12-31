@@ -4,8 +4,12 @@ source 'https://rubygems.org'
 
 git_source(:github) { |repo_name| "https://github.com/#{repo_name}" }
 
+gem 'nanoc'
+gem 'listen' # required by lib/cities_data_source.rb
+
+# Local preview only; CI skips this group.
+# Nanoc finds the `live` command by auto-requiring the group with this name.
 group 'nanoc' do
-  gem 'nanoc'
   gem 'nanoc-live'
   gem 'webrick', '~> 1.7'  # Ruby 3.x doesn't ship with WEBrick anymore
 end
